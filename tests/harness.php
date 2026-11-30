@@ -38,6 +38,9 @@ $GLOBALS['wpdb']=new FakeWpdb();
 define('HOUR_IN_SECONDS',3600); $GLOBALS['T']=[]; $GLOBALS['NET']=[]; $GLOBALS['DL']=null;
 function get_site_transient($k){return $GLOBALS['T'][$k]['v']??false;} function set_site_transient($k,$v,$t){$GLOBALS['T'][$k]=['v'=>$v,'t'=>$t];return true;} function delete_site_transient($k){unset($GLOBALS['T'][$k]);}
 function wp_remote_get($u,$a){$GLOBALS['NET'][]=[$u,$a];return $GLOBALS['REMOTE'];} function wp_remote_retrieve_response_code($r){return $r['code'];} function wp_remote_retrieve_body($r){return $r['body'];}
+// 0.6.1 stubs: WordPress version, plugin auto-updates
+$GLOBALS['WPV']='7.1.4'; function get_bloginfo($k){return $k==='version'?$GLOBALS['WPV']:'';} function get_site_option($k,$d=false){return $GLOBALS['O'][$k]??$d;}
+function apply_filters($h,$v,...$a){foreach($GLOBALS['F'][$h]??[] as $c){$v=$c($v,...$a);}return $v;}
 function download_url($u,$t){$f=tempnam(sys_get_temp_dir(),'echc');file_put_contents($f,$GLOBALS['DL']);return $f;} function wp_delete_file($f){@unlink($f);}
 require $argv[1];
 $ok=function($c,$m){echo ($c?'PASS ':'FAIL ').$m."\n";};
@@ -106,10 +109,15 @@ $r=apply('user_has_cap',$caps,['unfiltered_html'],[],$hub); $ok($r['unfiltered_h
 foreach($GLOBALS['F']['rest_api_init'] as $c)$c(); $f=$GLOBALS['RF']['user.ec_hub_connect']??null;
 $GLOBALS['CUR']=$hub->ID; $v=($f['get_callback'])(['id'=>$hub->ID]);
 $ok($f['schema']['context']===['edit']&&$v['version']===ECHC_VERSION&&$v['unfiltered_html']===true,'REST pole ec_hub_connect pro ec-hub');
+$ok($v['wordpress']==='7.1.4'&&$v['auto_update']===false,'0.6.1: REST pole nese verzi WordPressu a automaticke aktualizace');
 $ok(($f['get_callback'])(['id'=>99])===null,'REST pole pro jineho uzivatele prazdne');
 $_POST=['echc_action'=>'unfiltered']; ob_start(); echc_page(); ob_get_clean(); $ok(!echc_unfiltered_allowed(),'vypnuti nefiltrovaneho HTML');
 
-$GLOBALS['CUR']=$hub->ID; $rr=apply('rest_post_dispatch',new RR()); $ok(($rr->h['X-EC-Hub-Connect']??'')==='v='.ECHC_VERSION.';unfiltered=0;calendar=0;admin=0','hlavicka s nastavenim pro ec-hub');
+$GLOBALS['CUR']=$hub->ID; $rr=apply('rest_post_dispatch',new RR()); $ok(($rr->h['X-EC-Hub-Connect']??'')==='v='.ECHC_VERSION.';unfiltered=0;calendar=0;admin=0;wp=7.1.4;auto=0','hlavicka s nastavenim pro ec-hub (+ WordPress a automaticke aktualizace)');
+$GLOBALS['O']['auto_update_plugins']=['jiny/plugin.php','ec-connect-wordpress/ec-connect-wordpress.php']; $GLOBALS['WPV']='7.2-beta1';
+$rr=apply('rest_post_dispatch',new RR()); $h=$rr->h['X-EC-Hub-Connect']??''; $ok(str_ends_with($h,';wp=7.2;auto=1')&&preg_match('/^[A-Za-z0-9=;.]{1,120}$/',$h)===1,'automaticke aktualizace zapnute; beta verze jen cisly (projde i relayem)');
+$GLOBALS['F']['plugins_auto_update_enabled'][]=fn($v)=>false; $ok(echc_auto_update_enabled()===false,'automaticke aktualizace pluginu vypnute pro cely web'); unset($GLOBALS['F']['plugins_auto_update_enabled']);
+$GLOBALS['WPV']='7.1.4'; unset($GLOBALS['O']['auto_update_plugins']);
 $GLOBALS['CUR']=99; $rr=apply('rest_post_dispatch',new RR()); $ok($rr->h===[],'jiny uzivatel bez hlavicky');
 
 // --- 0.6.0 updates from GitHub (Update URI + checksum)
@@ -126,4 +134,9 @@ $GLOBALS['DL']=$zip; $f=apply('upgrader_pre_download',false,$good['package']); $
 $GLOBALS['DL']='podvrzeny'; $r=apply('upgrader_pre_download',false,$good['package']); $ok(is_wp_error($r)&&$r->c==='echc_update_checksum','podvrzeny balicek odmitnut');
 $r=apply('upgrader_pre_download',false,$repo.'/releases/download/v0.6.0/ec-connect-wordpress-0.6.0.zip'); $ok(is_wp_error($r)&&$r->c==='echc_update_unknown','jiny balicek nez zverejneny odmitnut');
 $ok(apply('upgrader_pre_download',false,'https://downloads.wordpress.org/plugin/x.zip')===false,'cizi pluginy beze zmeny');
+// 0.6.1: "Zkontrolovat znovu" also drops the plugin's own 12-hour cache
+$GLOBALS['T']['ec_hub_connect_update']=['v'=>['version'=>'0.6.0'],'t'=>43200]; $_GET=['force-check'=>'1']; foreach($GLOBALS['F']['load-update-core.php'] as $c)$c();
+$ok(!isset($GLOBALS['T']['ec_hub_connect_update']),'Zkontrolovat znovu: pamet aktualizaci smazana'); $_GET=[];
+$GLOBALS['T']['ec_hub_connect_update']=['v'=>['version'=>'0.6.0'],'t'=>43200]; foreach($GLOBALS['F']['load-update-core.php'] as $c)$c();
+$ok(isset($GLOBALS['T']['ec_hub_connect_update']),'bez force-check pamet zustava');
 $GLOBALS['T']=[];$GLOBALS['REMOTE']=['code'=>404,'body'=>'']; $ok(apply('update_plugins_github.com',false,[],'ec-connect-wordpress/ec-connect-wordpress.php')===false&&$GLOBALS['T']['ec_hub_connect_update']['t']===3600,'chyba GitHubu: zadna nabidka, dalsi pokus za hodinu');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EC Connect WordPress
  * Description: Průvodce připojením webu k EC Hubu. Založí uživatele „ec-hub“ a heslo aplikace WordPressu. EC Hub pak používá jen standardní REST API WordPressu – plugin nemá vlastní API ani přihlašování a práva hlídá WordPress.
- * Version: 0.6.0
+ * Version: 0.6.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Euroclean
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const ECHC_VERSION = '0.6.0';
+const ECHC_VERSION = '0.6.1';
 const ECHC_REPO = 'https://github.com/Euroclean/ec-connect-wordpress';
 const ECHC_UPDATE_JSON = 'https://raw.githubusercontent.com/Euroclean/ec-connect-wordpress/main/update.json';
 const ECHC_UPDATE_CACHE = 'ec_hub_connect_update';
@@ -218,6 +218,8 @@ add_action('rest_api_init', static function () {
                 'version'         => ECHC_VERSION,
                 'unfiltered_html' => echc_unfiltered_allowed(),
                 'calendar'        => get_option(ECHC_OPT_STEC) === '1' && echc_stec_supported(),
+                'wordpress'       => echc_wp_version(),
+                'auto_update'     => echc_auto_update_enabled(),
             );
         },
         'schema' => array('description' => 'EC Connect WordPress', 'type' => array('object', 'null'), 'context' => array('edit'), 'readonly' => true),
@@ -232,10 +234,30 @@ add_filter('rest_post_dispatch', static function ($response) {
     }
     $user = get_userdata($id);
     $admin = $user && (in_array('administrator', (array) $user->roles, true) || !empty($user->allcaps['manage_options']));
-    $response->header('X-EC-Hub-Connect', sprintf('v=%s;unfiltered=%d;calendar=%d;admin=%d', ECHC_VERSION,
-        echc_unfiltered_allowed() ? 1 : 0, (get_option(ECHC_OPT_STEC) === '1' && echc_stec_supported()) ? 1 : 0, $admin ? 1 : 0));
+    // 0.6.1: + verze WordPressu a zda má plugin zapnuté automatické aktualizace (Hub ukáže, kde je potřeba aktualizovat).
+    $response->header('X-EC-Hub-Connect', sprintf('v=%s;unfiltered=%d;calendar=%d;admin=%d;wp=%s;auto=%d', ECHC_VERSION,
+        echc_unfiltered_allowed() ? 1 : 0, (get_option(ECHC_OPT_STEC) === '1' && echc_stec_supported()) ? 1 : 0, $admin ? 1 : 0,
+        echc_wp_version(), echc_auto_update_enabled() ? 1 : 0));
     return $response;
 }, 99);
+
+/** Verze WordPressu jen jako čísla s tečkami (např. 7.2 u „7.2-beta1“) – hlavička musí projít i záložní cestou Hubu. */
+function echc_wp_version()
+{
+    return preg_match('/^\d{1,3}(?:\.\d{1,3}){1,3}/', (string) get_bloginfo('version'), $m) ? $m[0] : '0.0';
+}
+
+/** Zapnuté automatické aktualizace tohoto pluginu (volba WordPressu u pluginu, nevypnuté pro celý web). */
+function echc_auto_update_enabled()
+{
+    if (defined('AUTOMATIC_UPDATER_DISABLED') && AUTOMATIC_UPDATER_DISABLED) {
+        return false;
+    }
+    if (!apply_filters('plugins_auto_update_enabled', true)) {
+        return false;
+    }
+    return in_array(plugin_basename(__FILE__), (array) get_site_option('auto_update_plugins', array()), true);
+}
 
 /* ---------- Uživatel ec-hub: jen pro heslo aplikace, nikdy pro přihlášení formulářem ---------- */
 
@@ -365,6 +387,13 @@ function echc_update_info($force = false)
     set_site_transient(ECHC_UPDATE_CACHE, $info ?: array('version' => ''), $info ? 12 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
     return $info;
 }
+
+// 0.6.1: „Zkontrolovat znovu“ (Nástěnka → Aktualizace) zahodí i 12hodinovou paměť pluginu, takže nová verze se ukáže hned.
+add_action('load-update-core.php', static function () {
+    if (isset($_GET['force-check']) && current_user_can('update_plugins')) {
+        delete_site_transient(ECHC_UPDATE_CACHE);
+    }
+});
 
 /** Přijme jen přesný tvar: verze, balíček z vydání tohoto repozitáře se stejnou verzí a SHA-256. */
 function echc_valid_update($data)

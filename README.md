@@ -1,4 +1,4 @@
-# EC Connect WordPress 0.6.0
+# EC Connect WordPress 0.6.1
 
 Průvodce připojením webu k EC Hubu. EC Hub používá jen standardní REST API WordPressu
 s heslem aplikace uživatele `ec-hub`; plugin nemá vlastní API ani přihlašování.
@@ -25,6 +25,9 @@ s heslem aplikace uživatele `ec-hub`; plugin nemá vlastní API ani přihlašov
   kontext edit): verze pluginu, unfiltered_html, calendar. Zpřístupnění v API jen pro veřejné typy/taxonomie;
   Yoast pole jen v kontextu úprav.
 - 0.5.1: hlavička `X-EC-Hub-Connect` (verze, unfiltered, calendar, admin) u každé odpovědi REST API pro ec-hub – Hub zná nastavení bez dotazu navíc; texty bez „Znovu načíst“.
+- 0.6.1: hlavička `X-EC-Hub-Connect` a REST pole `ec_hub_connect` nesou i verzi WordPressu (jen čísla, např. `7.2` u bety)
+  a zda má plugin zapnuté automatické aktualizace (`wp=…;auto=0|1`, pole `wordpress`, `auto_update`). EC Hub 0.16.52+ z toho
+  ukazuje, kde je potřeba aktualizovat. „Zkontrolovat znovu“ (Nástěnka → Aktualizace) maže i 12hodinovou paměť pluginu.
 - Odinstalace: zruší heslo EC Hub, odebere roli, smaže volby (včetně volby 0.1.0).
 - Nahrazuje pilotní plugin „EC Hub Connect“ 0.1.0 (složka ec-hub-connect, vlastní REST API ec-hub/v1): ten se před instalací deaktivuje a smaže; 0.2.0 při spuštění smaže i jeho zbylou volbu.
 
