@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EC Connect WordPress
  * Description: Průvodce připojením webu k EC Hubu. Založí uživatele „ec-hub“ a heslo aplikace WordPressu. EC Hub pak používá jen standardní REST API WordPressu – plugin nemá vlastní API ani přihlašování a práva hlídá WordPress.
- * Version: 0.6.1
+ * Version: 0.6.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Euroclean
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const ECHC_VERSION = '0.6.1';
+const ECHC_VERSION = '0.6.2';
 const ECHC_REPO = 'https://github.com/Euroclean/ec-connect-wordpress';
 const ECHC_UPDATE_JSON = 'https://raw.githubusercontent.com/Euroclean/ec-connect-wordpress/main/update.json';
 const ECHC_UPDATE_CACHE = 'ec_hub_connect_update';
@@ -79,26 +79,45 @@ function echc_yoast_active()
 }
 
 // Oficiální registrace meta polí: zapisovat smí jen ten, kdo smí upravit daný příspěvek (edit_post). Platí pro všechny typy obsahu.
-add_action('init', static function () {
+// 0.6.2: novější Yoast SEO tato pole sám registruje, ale bez REST API – dřívější verze pluginu je pak přeskočila a zápis přes API
+// se tiše zahodil. Teď se pole, které někdo zaregistroval bez REST, zaregistruje znovu se zachovanou sanitací (Yoast) a s REST
+// jen v kontextu úprav; pole, které už v REST je, zůstane, jak ho registroval jeho autor.
+function echc_seo_register()
+{
     if (!echc_yoast_active()) {
         return;
     }
-    foreach (echc_seo_fields() as $key => $sanitize) {
-        if (registered_meta_key_exists('post', $key, '')) {
-            continue;
+    foreach (array('', 'post', 'page') as $subtype) {
+        $registered = get_registered_meta_keys('post', $subtype);
+        foreach (echc_seo_fields() as $key => $sanitize) {
+            $existing = isset($registered[$key]) && is_array($registered[$key]) ? $registered[$key] : null;
+            if ($existing === null && $subtype !== '') {
+                continue; // pro konkrétní typ nic navíc – platí obecná registrace
+            }
+            if ($existing !== null && !empty($existing['show_in_rest'])) {
+                continue;
+            }
+            if ($existing !== null) {
+                if (!empty($existing['sanitize_callback']) && is_callable($existing['sanitize_callback'])) {
+                    $sanitize = $existing['sanitize_callback'];
+                }
+                unregister_post_meta($subtype, $key);
+            }
+            register_post_meta($subtype, $key, array(
+                'type'              => 'string',
+                'single'            => true,
+                // Jen v kontextu úprav: anonymní čtenář API pole neuvidí (klíčové slovo není veřejné).
+                'show_in_rest'      => array('schema' => array('type' => 'string', 'context' => array('edit'))),
+                'sanitize_callback' => $sanitize,
+                'auth_callback'     => static function ($allowed, $meta_key, $post_id, $user_id) {
+                    return user_can($user_id, 'edit_post', $post_id);
+                },
+            ));
         }
-        register_post_meta('', $key, array(
-            'type'              => 'string',
-            'single'            => true,
-            // Jen v kontextu úprav: anonymní čtenář API pole neuvidí (klíčové slovo není veřejné).
-            'show_in_rest'      => array('schema' => array('type' => 'string', 'context' => array('edit'))),
-            'sanitize_callback' => $sanitize,
-            'auth_callback'     => static function ($allowed, $meta_key, $post_id, $user_id) {
-                return user_can($user_id, 'edit_post', $post_id);
-            },
-        ));
     }
-}, 30);
+}
+// Po Yoastu (ten registruje na init s výchozí prioritou).
+add_action('init', 'echc_seo_register', 99);
 
 /* ---------- Adaptér: kalendář Stachethemes (0.4.0) ----------
  * Stachethemes má vlastní práva: kdo smí spravovat akce (výchozí jen administrátor) a u každé akce „kdo smí upravovat“.

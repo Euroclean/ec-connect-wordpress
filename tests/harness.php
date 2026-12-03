@@ -28,7 +28,8 @@ function esc_html($s){return htmlspecialchars((string)$s);} function esc_textare
 function selected($a,$b,$e){return $a===$b?' selected':'';} function checked($a,$b,$e){return $a===$b?' checked':'';} function wp_nonce_field($a){echo '<nonce>';} function wp_date($f,$t){return date($f,$t);}
 $GLOBALS['RF']=[]; function register_rest_field($o,$f,$a){$GLOBALS['RF'][$o.'.'.$f]=$a;} $GLOBALS['CUR']=0; function get_current_user_id(){return $GLOBALS['CUR'];} function get_userdata($id){foreach($GLOBALS['U'] as $u)if($u->ID===$id){$u->allcaps=[];return $u;}return false;}
 class RR{public $h=[];function header($k,$v){$this->h[$k]=$v;}}
-$GLOBALS['RM']=[]; function registered_meta_key_exists($t,$k,$s){return isset($GLOBALS['RM'][$k]);} function register_post_meta($pt,$k,$a){$GLOBALS['RM'][$k]=$a+['pt'=>$pt];return true;}
+$GLOBALS['RM']=[]; $GLOBALS['RMS']=[]; function registered_meta_key_exists($t,$k,$s){return isset($GLOBALS['RMS'][$s][$k]);} function register_post_meta($pt,$k,$a){$GLOBALS['RMS'][$pt][$k]=$a;$GLOBALS['RM'][$k]=$a+['pt'=>$pt];return true;}
+function get_registered_meta_keys($t,$s=''){return $GLOBALS['RMS'][$s]??[];} function unregister_post_meta($pt,$k){unset($GLOBALS['RMS'][$pt][$k]);return true;}
 function sanitize_text_field($s){return trim(strip_tags($s));} function sanitize_textarea_field($s){return trim(strip_tags($s));}
 class FakeWpdb{public $postmeta='wp_postmeta',$posts='wp_posts',$termmeta='wp_termmeta',$term_taxonomy='wp_term_taxonomy';public $q=0;
  function get_col($sql){$this->q++; if(str_contains($sql,"meta_key = 'author'"))return str_contains($sql,'termmeta')?['3']:['1','1','x'];
@@ -140,3 +141,16 @@ $ok(!isset($GLOBALS['T']['ec_hub_connect_update']),'Zkontrolovat znovu: pamet ak
 $GLOBALS['T']['ec_hub_connect_update']=['v'=>['version'=>'0.6.0'],'t'=>43200]; foreach($GLOBALS['F']['load-update-core.php'] as $c)$c();
 $ok(isset($GLOBALS['T']['ec_hub_connect_update']),'bez force-check pamet zustava');
 $GLOBALS['T']=[];$GLOBALS['REMOTE']=['code'=>404,'body'=>'']; $ok(apply('update_plugins_github.com',false,[],'ec-connect-wordpress/ec-connect-wordpress.php')===false&&$GLOBALS['T']['ec_hub_connect_update']['t']===3600,'chyba GitHubu: zadna nabidka, dalsi pokus za hodinu');
+// --- 0.6.2: Yoast registers its fields itself WITHOUT REST (newer Yoast) -> re-registered with REST, Yoast sanitizer kept
+function yoast_sanitize($v){return 'Y:'.$v;}
+$GLOBALS['RMS']=[''=>['_yoast_wpseo_metadesc'=>['type'=>'string','single'=>true,'show_in_rest'=>false,'sanitize_callback'=>'yoast_sanitize'],
+  '_yoast_wpseo_title'=>['type'=>'string','single'=>true,'show_in_rest'=>['schema'=>['type'=>'string']],'sanitize_callback'=>'yoast_sanitize']],
+  'page'=>['_yoast_wpseo_focuskw'=>['type'=>'string','show_in_rest'=>false]]];
+echc_seo_register();
+$d=$GLOBALS['RMS']['']['_yoast_wpseo_metadesc'];
+$ok(!empty($d['show_in_rest'])&&$d['show_in_rest']['schema']['context']===['edit']&&$d['sanitize_callback']==='yoast_sanitize','Yoast bez REST: popis znovu registrovan do REST, sanitace Yoastu zachovana');
+$ok($GLOBALS['RMS']['']['_yoast_wpseo_title']['show_in_rest']===['schema'=>['type'=>'string']],'pole uz v REST (registroval jiny) zustava beze zmeny');
+$ok(!empty($GLOBALS['RMS']['']['_yoast_wpseo_focuskw']['show_in_rest']),'chybejici pole zaregistrovano pro vsechny typy');
+$ok(!empty($GLOBALS['RMS']['page']['_yoast_wpseo_focuskw']['show_in_rest']),'registrace jen pro stranky bez REST opravena');
+$a=$GLOBALS['RMS']['']['_yoast_wpseo_metadesc']['auth_callback'];
+$ok(is_callable($a),'zapis jen s pravem edit_post');
