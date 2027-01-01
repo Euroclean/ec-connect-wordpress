@@ -1,7 +1,7 @@
 {
-  "version": "0.6.2",
-  "package": "https://github.com/Euroclean/ec-connect-wordpress/releases/download/v0.6.2/ec-connect-wordpress-0.6.2.zip",
-  "sha256": "59740dc68ab2632f8a8589b24f97a4e51407e813141cecfb2e0ccb9430430de6",
+  "version": "0.6.3",
+  "package": "https://github.com/Euroclean/ec-connect-wordpress/releases/download/v0.6.3/ec-connect-wordpress-0.6.3.zip",
+  "sha256": "64cbe0852de17ca61ecd25d42eb3da24cacce938b4696d4de885ed66658d6263",
   "requires": "6.0",
   "requires_php": "7.4",
   "tested": "7.1"
