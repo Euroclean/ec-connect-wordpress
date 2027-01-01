@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EC Connect WordPress
  * Description: Průvodce připojením webu k EC Hubu. Založí uživatele „ec-hub“ a heslo aplikace WordPressu. EC Hub pak používá jen standardní REST API WordPressu – plugin nemá vlastní API ani přihlašování a práva hlídá WordPress.
- * Version: 0.6.2
+ * Version: 0.6.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Euroclean
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const ECHC_VERSION = '0.6.2';
+const ECHC_VERSION = '0.6.3';
 const ECHC_REPO = 'https://github.com/Euroclean/ec-connect-wordpress';
 const ECHC_UPDATE_JSON = 'https://raw.githubusercontent.com/Euroclean/ec-connect-wordpress/main/update.json';
 const ECHC_UPDATE_CACHE = 'ec_hub_connect_update';
@@ -239,6 +239,8 @@ add_action('rest_api_init', static function () {
                 'calendar'        => get_option(ECHC_OPT_STEC) === '1' && echc_stec_supported(),
                 'wordpress'       => echc_wp_version(),
                 'auto_update'     => echc_auto_update_enabled(),
+                // 0.6.3: největší soubor, který web podle svého nastavení přijme (bajty, 0 = bez omezení).
+                'max_upload_bytes' => max(0, (int) wp_max_upload_size()),
             );
         },
         'schema' => array('description' => 'EC Connect WordPress', 'type' => array('object', 'null'), 'context' => array('edit'), 'readonly' => true),

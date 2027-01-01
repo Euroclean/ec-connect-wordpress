@@ -40,7 +40,8 @@ define('HOUR_IN_SECONDS',3600); $GLOBALS['T']=[]; $GLOBALS['NET']=[]; $GLOBALS['
 function get_site_transient($k){return $GLOBALS['T'][$k]['v']??false;} function set_site_transient($k,$v,$t){$GLOBALS['T'][$k]=['v'=>$v,'t'=>$t];return true;} function delete_site_transient($k){unset($GLOBALS['T'][$k]);}
 function wp_remote_get($u,$a){$GLOBALS['NET'][]=[$u,$a];return $GLOBALS['REMOTE'];} function wp_remote_retrieve_response_code($r){return $r['code'];} function wp_remote_retrieve_body($r){return $r['body'];}
 // 0.6.1 stubs: WordPress version, plugin auto-updates
-$GLOBALS['WPV']='7.1.4'; function get_bloginfo($k){return $k==='version'?$GLOBALS['WPV']:'';} function get_site_option($k,$d=false){return $GLOBALS['O'][$k]??$d;}
+$GLOBALS['WPV']='7.1.4'; function wp_max_upload_size(){return 20971520;}
+function get_bloginfo($k){return $k==='version'?$GLOBALS['WPV']:'';} function get_site_option($k,$d=false){return $GLOBALS['O'][$k]??$d;}
 function apply_filters($h,$v,...$a){foreach($GLOBALS['F'][$h]??[] as $c){$v=$c($v,...$a);}return $v;}
 function download_url($u,$t){$f=tempnam(sys_get_temp_dir(),'echc');file_put_contents($f,$GLOBALS['DL']);return $f;} function wp_delete_file($f){@unlink($f);}
 require $argv[1];
@@ -111,6 +112,7 @@ foreach($GLOBALS['F']['rest_api_init'] as $c)$c(); $f=$GLOBALS['RF']['user.ec_hu
 $GLOBALS['CUR']=$hub->ID; $v=($f['get_callback'])(['id'=>$hub->ID]);
 $ok($f['schema']['context']===['edit']&&$v['version']===ECHC_VERSION&&$v['unfiltered_html']===true,'REST pole ec_hub_connect pro ec-hub');
 $ok($v['wordpress']==='7.1.4'&&$v['auto_update']===false,'0.6.1: REST pole nese verzi WordPressu a automaticke aktualizace');
+$ok($v['max_upload_bytes']===20971520,'0.6.3: REST pole nese limit webu pro nahravane soubory');
 $ok(($f['get_callback'])(['id'=>99])===null,'REST pole pro jineho uzivatele prazdne');
 $_POST=['echc_action'=>'unfiltered']; ob_start(); echc_page(); ob_get_clean(); $ok(!echc_unfiltered_allowed(),'vypnuti nefiltrovaneho HTML');
 

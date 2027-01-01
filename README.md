@@ -1,4 +1,4 @@
-# EC Connect WordPress 0.6.2
+# EC Connect WordPress 0.6.3
 
 Průvodce připojením webu k EC Hubu. EC Hub používá jen standardní REST API WordPressu
 s heslem aplikace uživatele `ec-hub`; plugin nemá vlastní API ani přihlašování.
@@ -31,6 +31,8 @@ s heslem aplikace uživatele `ec-hub`; plugin nemá vlastní API ani přihlašov
 - 0.6.2: novější Yoast SEO registruje svá pole sám, ale bez REST API – dřívější verze je pak přeskočila a zápis SEO titulku,
   popisu a klíčového slova přes API se tiše zahodil. Pole bez REST se teď zaregistrují znovu (sanitace Yoastu zůstává, REST jen
   v kontextu úprav, zápis jen s právem upravit příspěvek); pole, které už v REST je, zůstane beze změny.
+- 0.6.3: REST pole `ec_hub_connect` nese i `max_upload_bytes` (`wp_max_upload_size()`, 0 = bez omezení). MCP Hub 0.16.71+ podle něj
+  před nahráním MP3 pozná, že je soubor pro web příliš velký.
 - Odinstalace: zruší heslo EC Hub, odebere roli, smaže volby (včetně volby 0.1.0).
 - Nahrazuje pilotní plugin „EC Hub Connect“ 0.1.0 (složka ec-hub-connect, vlastní REST API ec-hub/v1): ten se před instalací deaktivuje a smaže; 0.2.0 při spuštění smaže i jeho zbylou volbu.
 
